@@ -1,0 +1,6 @@
+model: mean
+# Historical-average approach: frames are the mean of the 10 observed KDE
+# frames preceding each slot (built by scripts/build_mean_frames.py) — no
+# prediction model involved. Averaging smooths the noise that motivates
+# per-model exceptions, so none are needed.
+exceptions: {}

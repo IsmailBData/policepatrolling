@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "predpatrol"
+version = "0.1.0"
+description = "Predictive crime hotspot patrol routing experiments"
+requires-python = ">=3.9"
+dependencies = [
+    "numpy",
+    "pandas",
+    "matplotlib",
+    "scipy",
+    "shapely>=2.0",
+    "pyyaml",
+]
+
+[project.optional-dependencies]
+geo = ["geopandas"]
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,0 +1,51 @@
+# Default configuration — every experiment starts from this file,
+# then the chosen model YAML (configs/models/<model>.yaml) is merged on top,
+# then CLI overrides (-o dotted.key=value) are applied last.
+
+model: simvp          # which predictions to load: data/preds_by_<model>.npy
+
+area:
+  # (min_lon, max_lon, min_lat, max_lat) — Chicago bounding box
+  bounds: [-87.939732936, -87.524531562, 41.644595158, 42.022547568]
+  # patrol depot (lon, lat) — must exist as a key in the travel-time dict
+  depot: [-87.70, 41.90]
+
+grid:
+  size: 100             # prediction frames are size x size
+  circle_radius: 0.018  # candidate-location circle radius, in degrees (0.009 * 2)
+
+hotspots:
+  threshold_percentile: 88.5  # pixels above this percentile form hotspots
+  contour_level: 0.2          # contour level used to polygonize each component
+
+patrol:
+  num_vehicles: 8
+  service_time: 20      # minutes spent patrolling a visited location
+  num_slots: 6          # 30-min windows per episode (episode = 3 hours)
+  slot_length: 30       # minutes per window / MiniZinc period_length
+
+solver:
+  name: cp-sat
+  time_limit_s: 600
+  processes: 20
+  model_file: solver/patrol_routing.mzn
+
+data:
+  root: data
+  predictions: "preds_by_{model}.npy"
+  labels: ytest_label.npy
+  crimes: crimes.csv
+  travel_times: travel_times.pkl
+
+experiment:
+  episodes: null        # null = all available (n_frames / patrol.num_slots)
+  results_dir: results
+
+# Episodes whose noisy prediction slots should be skipped during hotspot
+# extraction: {episode start-frame index: [slot indices within episode, 0-5]}.
+# Model YAMLs override this per model.
+exceptions: {}
+
+baseline:
+  deterrence_radius: 0.018
+  shapefile: assets/shapefiles/sh.shp

@@ -1,0 +1,23 @@
+# data: everything needed to reproduce the paper's results is committed.
+# Excluded only: inputs.npy (129 MB, exceeds GitHub's 100 MB file limit —
+# see the release assets / data/README.md) and the raw portal export
+# (re-downloadable from data.cityofchicago.org).
+data/*
+!data/README.md
+!data/ytest_label.npy
+!data/travel_times.pkl
+!data/crimes.csv
+!data/Xtest_label.npy
+!data/preds_by_*.npy
+
+# experiment outputs
+results/
+
+# python
+__pycache__/
+*.pyc
+*.egg-info/
+.ipynb_checkpoints/
+
+# scratch minizinc instances
+*.dzn
