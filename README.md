@@ -1,4 +1,4 @@
-# PredPatrol — From Crime Forecasting to Smart Patrol Deployment
+# PredPatrol: From Crime Forecasting to Smart Patrol Deployment — simulation code
 
 Simulation code and data for the paper:
 
@@ -364,6 +364,18 @@ Model implementations:
 > OpenSTL: A Comprehensive Benchmark of Spatio-Temporal Predictive Learning.
 > https://github.com/chengtan9907/OpenSTL
 
+Method references:
+
+> Bessiere, C., De Raedt, L., Guns, T., Kotthoff, L., Nanni, M., Nijssen, S.,
+> O'Sullivan, B., Paparrizou, A., Pedreschi, D., and Simonis, H. (2017).
+> The inductive constraint programming loop. *IEEE Intelligent Systems*,
+> 32(5):44–52. https://doi.org/10.1109/MIS.2017.3711637
+
+> Boeing, G. (2017). OSMnx: New methods for acquiring, constructing,
+> analyzing, and visualizing complex street networks. *Computers,
+> Environment and Urban Systems*, 65:126–139.
+> https://doi.org/10.1016/j.compenvurbsys.2017.05.004
+
 ## License & Contribution Guidelines
 
 This project is released under the **MIT License** — see
@@ -371,5 +383,5 @@ This project is released under the **MIT License** — see
 [City of Chicago Data Portal terms of use](https://www.chicago.gov/city/en/narr/foia/data_disclaimer.html).
 
 Contributions are welcome: please open an issue or pull request on
-[GitHub](https://github.com/IsmailBData/predpatrol). For questions about
+[GitHub](https://github.com/IsmailBData/policepatrolling). For questions about
 the paper, contact ismail.elabbassi@um6p.ma.
