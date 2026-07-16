@@ -316,7 +316,7 @@ the external OpenSTL training runs, not from this simulation.
   deterministic: re-solving the same instance can return a different
   (equally good or slightly different) schedule. Stored solutions plus
   `--cached-results` give fully reproducible evaluation.
-- The scoring threshold (88.5th percentile) is computed **per frame**; the
+- The scoring threshold is computed **per frame**; the
   original research notebooks accidentally reused the threshold of the last
   processed frame.
 - Circle-risk scoring is vectorized (~100× faster than the notebook loops)
