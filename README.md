@@ -81,12 +81,6 @@ included in this repository and is cloned separately;
 learning problem and launches it, and the resulting test-set predictions
 are stored in `data/preds_by_<model>.npy`.
 
-Headline result (paper Table 2, PredRNN++, 10 patrol units): **26%** hit
-rate for Predicted Hotspots vs **13%** for Historical Hotspots vs **4%**
-for the Constraint Satisfaction baseline. The ranking of models by hit rate
-(Table 3) exactly mirrors their ranking by prediction accuracy (Table 1),
-with PredRNN++ best.
-
 ## Dataset Information
 
 ### Third-party source data
