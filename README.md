@@ -570,9 +570,9 @@ If you use this code or data, please cite the conference version:
 
 This repository accompanies the extended article *From Crime Forecasting to
 Smart Patrol Deployment: An Inductive Constraint Programming Approach*
-(Elabbassi and Mechqrane), which is currently under review. Until it
-appears, please cite the conference version above; this section will be
-updated with the full reference on publication.
+(Elabbassi and Mechqrane), which is not yet published. Until it appears,
+please cite the conference version above; this section will be updated with
+the full reference on publication.
 
 Third-party data:
 
