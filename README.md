@@ -287,7 +287,8 @@ python scripts/run_experiment.py --model predrnnpp --vehicles 2 \
 **Expect this to take several minutes, and to print nothing at all until it
 finishes.** `solver.time_limit_s` caps only the search; before that, loading
 the 82 MB `crimes.csv` and — dominating everything — MiniZinc's flattening
-of the 77-location model both run silently. A run that looks frozen is
+of the model (77 locations: the 76 deployment circles plus the depot) both
+run silently. A run that looks frozen is
 normal; interrupting it produces a `KeyboardInterrupt` traceback that is not
 an error.
 
