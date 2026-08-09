@@ -53,28 +53,33 @@ converts them into discrete deployment locations, solves a constraint-based
 vehicle routing problem with MiniZinc/CP-SAT, and measures how many real
 crimes each patrol strategy would have "deterred".
 
-**Scope — model training is NOT done here.** As stated in the paper
-(Section *Training Protocol*), all four spatiotemporal architectures —
-`convLSTM`, `PredRNN`, `PredRNN++`, and `SimVP` — were trained using the
-publicly available implementations from the
-[OpenSTL repository](https://github.com/chengtan9907/OpenSTL), with the
-default architecture and training configuration, except that the number of
-recurrent layers was increased from four to six. All models were trained
-with cell-wise MSE loss for 300 epochs on an NVIDIA A100 GPU, using an
-80%–15%–5% train/validation/test split, input length `l_input = 10` and
-output length `l_output = 1` (single-step prediction). The trained models'
-test-set outputs are stored in `data/preds_by_<model>.npy` and are consumed
-directly by the simulation, so **no training is needed to reproduce any
-result in the paper**.
+**Scope.** The repository covers the whole pipeline, from raw incident
+records to patrol routes. Three stages are versioned here:
 
-Two training-related artifacts are nevertheless versioned here, so that the
-learning half of the pipeline can be inspected and re-run:
-[`constructing data.ipynb`](constructing%20data.ipynb), which prepares the
-data (see [Methodology](#methodology)), and
-[`training/train.py`](training/train.py), the driver that turns its output
-into the learning problem and launches OpenSTL (see
-[Training the forecasting models](#training-the-forecasting-models)).
-OpenSTL itself is not vendored.
+| stage | code | required to reproduce the paper? |
+|---|---|---|
+| Data preparation (`World-to-ML`) | [`constructing data.ipynb`](constructing%20data.ipynb) | no — its output is committed |
+| Forecast model training | [`training/train.py`](training/train.py) | no — the predictions are committed |
+| ICON loop simulation | `src/predpatrol/`, `scripts/` | **yes** |
+
+Because each stage's output is committed, any stage can be re-run on its
+own, and the tables and figures of the paper are reproduced from the
+committed artifacts without re-running the two upstream stages. Retraining
+the forecasting models is therefore optional, but fully supported — see
+[Training the forecasting models](#training-the-forecasting-models).
+
+As stated in the paper (Section *Training Protocol*), all four
+spatiotemporal architectures — `convLSTM`, `PredRNN`, `PredRNN++`, and
+`SimVP` — were trained with the publicly available implementations from the
+[OpenSTL repository](https://github.com/chengtan9907/OpenSTL), keeping each
+model's default architecture and training configuration except that the
+number of recurrent layers was raised from four to six. Every model
+minimises a cell-wise MSE loss, with input length `l_input = 10` and output
+length `l_output = 1` (single-step prediction). OpenSTL's own code is not
+included in this repository and is cloned separately;
+[`training/train.py`](training/train.py) is the driver that builds the
+learning problem and launches it, and the resulting test-set predictions
+are stored in `data/preds_by_<model>.npy`.
 
 Headline result (paper Table 2, PredRNN++, 10 patrol units): **26%** hit
 rate for Predicted Hotspots vs **13%** for Historical Hotspots vs **4%**
@@ -93,7 +98,7 @@ Data Portal:
 > https://data.cityofchicago.org/Public-Safety/Crimes-2023/xguy-4ndq
 
 No DOI is issued for this dataset. After cleaning, the processed data
-amount to **261,798 reported incidents** from 2023; only latitude,
+amount to **260,237 reported incidents** from 2023; only latitude,
 longitude, and time of occurrence are retained.
 
 ### Files in `data/`
@@ -171,7 +176,7 @@ concrete code in this repository:
 | Paper component | Paper role | Code |
 |---|---|---|
 | `World-to-ML` (Algorithm 2) | Segment raw crimes by (week, day, slot), estimate KDE, integrate over grid cells, apply q-quantile transform (q = 20), reorganize into slot-specific sequences | [`constructing data.ipynb`](constructing%20data.ipynb) |
-| ML module / `applyXLearn` (Algorithm 3) | Train and run the spatiotemporal forecasting models | [`training/train.py`](training/train.py) — builds the learning problem and drives **OpenSTL** (not vendored); outputs saved as `data/preds_by_<model>.npy` |
+| ML module / `applyXLearn` (Algorithm 3) | Train and run the spatiotemporal forecasting models | [`training/train.py`](training/train.py) — builds the learning problem and drives **OpenSTL** (cloned separately, not part of this repository); outputs saved as `data/preds_by_<model>.npy` |
 | `ML-to-CP` (Algorithm 4) | Offline: lay a circle grid over the city and keep the 76 circles within or touching its boundary. Per cycle: compute per-circle risk values r(i,s) from the predicted frames | [`src/predpatrol/baseline.py`](src/predpatrol/baseline.py) (`city_candidate_centers`), [`src/predpatrol/scoring.py`](src/predpatrol/scoring.py) |
 | CP module (constraints 1–8, objective 9) | Team-orienteering VRP: maximize risk coverage under travel/service-time constraints | [`solver/patrol_routing.mzn`](solver/patrol_routing.mzn), driven by [`src/predpatrol/routing.py`](src/predpatrol/routing.py) |
 | `Apply-to-World` / evaluation | Count deterred crimes (crime inside a visited circle during the visit) | [`src/predpatrol/evaluation.py`](src/predpatrol/evaluation.py) |
@@ -388,10 +393,12 @@ learning half of the pipeline, and needs a GPU (the paper used an NVIDIA
 A100).
 
 The models are trained with the third-party
-[OpenSTL](https://github.com/chengtan9907/OpenSTL) framework, which is
-**not vendored here** — it carries its own git history, is distributed
-under Apache-2.0 rather than this repository's MIT licence, and its
-`work_dirs/` grows to several GB. What *is* versioned is our driver script,
+[OpenSTL](https://github.com/chengtan9907/OpenSTL) framework. **Its code is
+not included in this repository — you clone it yourself** (step 2 below).
+Keeping it out is deliberate: it carries its own git history, is
+distributed under Apache-2.0 rather than this repository's MIT licence, and
+its `work_dirs/` grows to several GB. What *is* versioned is our driver
+script,
 [`training/train.py`](training/train.py): it builds the learning problem
 from the notebook's output, defines the dataloaders, and launches OpenSTL.
 
@@ -478,8 +485,10 @@ The notebook implements the paper's `World-to-ML` channel (Algorithm 2) and
 produces the dataset the models were trained on in OpenSTL:
 
 1. **Cleaning & indexing.** Raw incidents from the City of Chicago Data
-   Portal (2023; 261,798 records after cleaning) are tagged with ISO week
+   Portal (2023; 260,237 records after cleaning) are tagged with ISO week
    (`week 1`–`week 52`), day of week, and one of 48 half-hour slots.
+   Records dated 2023-01-01 are excluded: ISO places that Sunday in week 52
+   of 2022, so keeping only the week number would merge it with 2023-12-31.
 2. **Density estimation.** For every interval t = (week, day, slot), a
    Gaussian KDE is fitted on the incidents' coordinates and **integrated
    over each grid cell** to obtain the probability matrix P^t.
@@ -541,18 +550,9 @@ the external OpenSTL training runs, not from this simulation.
 
 ## Citations
 
-If you use this code or data, please cite the extended article and/or the
-conference version:
+If you use this code or data, please cite the conference version:
 
 ```bibtex
-@article{elabbassi2026predpatrol,
-  title   = {From Crime Forecasting to Smart Patrol Deployment:
-             An Inductive Constraint Programming Approach},
-  author  = {Elabbassi, Ismail and Mechqrane, Younes},
-  year    = {2026},
-  note    = {Under review at PeerJ Computer Science},
-}
-
 @inproceedings{mechqrane2025prediction,
   title     = {From Prediction to Action: A Constraint-Based Approach to
                Predictive Policing},
@@ -567,6 +567,12 @@ conference version:
   doi       = {10.4230/LIPIcs.CP.2025.29},
 }
 ```
+
+This repository accompanies the extended article *From Crime Forecasting to
+Smart Patrol Deployment: An Inductive Constraint Programming Approach*
+(Elabbassi and Mechqrane), which is currently under review. Until it
+appears, please cite the conference version above; this section will be
+updated with the full reference on publication.
 
 Third-party data:
 
