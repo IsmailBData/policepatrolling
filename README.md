@@ -1,4 +1,4 @@
-# PredPatrol: From Crime Forecasting to Smart Patrol Deployment: An Inductive Constraint Programming Approach
+# PredPatrol — From Crime Forecasting to Smart Patrol Deployment: An Inductive Constraint Programming Approach
 
 Simulation code and data for the paper:
 
