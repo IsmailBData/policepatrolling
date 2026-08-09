@@ -12,7 +12,6 @@ Extended version of the CP 2025 conference paper
 Policing*](https://doi.org/10.4230/LIPIcs.CP.2025.29).
 
 - **Repository:** https://github.com/IsmailBData/policepatrolling
-- **Archive:** https://doi.org/10.5281/zenodo.21396885
 - **Corresponding author:** Ismail Elabbassi — ismail.elabbassi@um6p.ma
 - **License:** MIT (see [LICENSE](LICENSE))
 
