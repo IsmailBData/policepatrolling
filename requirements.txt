@@ -1,0 +1,28 @@
+# Exact package versions of a verified-working environment for this
+# repository (Python 3.14.5, Windows 11 64-bit). The full pipeline —
+# run_experiment.py, run_satisfy_baseline.py and plot_solutions.py — was
+# executed end to end on this stack.
+#
+#   pip install -r requirements.txt
+#   pip install -e .            # installs the predpatrol package itself
+#
+# pyproject.toml deliberately leaves these dependencies unpinned so the
+# package stays usable with other versions; this file exists to reproduce
+# one known-good environment exactly.
+
+numpy==2.4.6
+pandas==3.0.3
+scipy==1.17.1
+shapely==2.1.2
+matplotlib==3.10.9
+PyYAML==6.0.3
+
+# optional — only for shapefile-based city clipping in the satisfy baseline
+# (installed by `pip install -e ".[geo]"`); without it the baseline falls
+# back to the bounding-box circle grid.
+geopandas==1.1.4
+
+# Not a Python package: MiniZinc must be installed separately.
+#   MiniZinc 2.8.7 (bundles OR-Tools CP-SAT 9.11.4210)
+#   https://www.minizinc.org/software.html
+# See the Requirements section of README.md.

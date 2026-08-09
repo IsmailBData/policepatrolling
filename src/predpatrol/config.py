@@ -32,6 +32,20 @@ class HotspotConfig:
 
 
 @dataclass
+class CandidatesConfig:
+    """Which deployment locations are offered to the solver.
+
+    "city"     — the fixed set of circles covering Chicago (paper Algorithm 4).
+                 Identical for every cycle and shared with the satisfy
+                 baseline, so all strategies optimize over the same locations.
+    "hotspots" — legacy behaviour of the conference version: per-frame
+                 percentile thresholding + contour polygons, so the candidate
+                 set differs from cycle to cycle.
+    """
+    source: str = "city"
+
+
+@dataclass
 class PatrolConfig:
     num_vehicles: int = 8
     service_time: int = 20
@@ -81,6 +95,7 @@ class Config:
     area: AreaConfig
     grid: GridConfig = field(default_factory=GridConfig)
     hotspots: HotspotConfig = field(default_factory=HotspotConfig)
+    candidates: CandidatesConfig = field(default_factory=CandidatesConfig)
     patrol: PatrolConfig = field(default_factory=PatrolConfig)
     solver: SolverConfig = field(default_factory=SolverConfig)
     data: DataConfig = field(default_factory=DataConfig)
@@ -96,6 +111,7 @@ class Config:
             area=AreaConfig(bounds=tuple(d["area"]["bounds"]), depot=tuple(d["area"]["depot"])),
             grid=GridConfig(**d.get("grid", {})),
             hotspots=HotspotConfig(**d.get("hotspots", {})),
+            candidates=CandidatesConfig(**d.get("candidates", {})),
             patrol=PatrolConfig(**d.get("patrol", {})),
             solver=SolverConfig(**d.get("solver", {})),
             data=DataConfig(**d.get("data", {})),

@@ -1,6 +1,12 @@
 model: mean
 # Historical-average approach: frames are the mean of the 10 observed KDE
 # frames preceding each slot (built by scripts/build_mean_frames.py) — no
-# prediction model involved. Averaging smooths the noise that motivates
-# per-model exceptions, so none are needed.
+# prediction model involved.
+#
+# Only used when candidates.source = hotspots (the conference-version
+# pipeline, where candidate circles are re-selected from each frame by
+# percentile thresholding). Under the default candidates.source = city the
+# deployment locations are the same fixed 76 circles at every cycle, so
+# these entries are never read and affect no reported result. Averaging
+# smooths the noise that motivated per-model exceptions in any case.
 exceptions: {}

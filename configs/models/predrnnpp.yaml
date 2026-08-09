@@ -1,5 +1,10 @@
 model: predrnnpp
 
+# Only used when candidates.source = hotspots (the conference-version
+# pipeline, where candidate circles are re-selected from each frame by
+# percentile thresholding). Under the default candidates.source = city the
+# deployment locations are the same fixed 76 circles at every cycle, so
+# these entries are never read and affect no reported result.
 exceptions:
   12: [1]
   54: [0, 1, 3]    

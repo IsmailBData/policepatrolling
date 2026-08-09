@@ -21,8 +21,7 @@ matplotlib.use("Agg")
 
 from predpatrol.config import load_config
 from predpatrol.data import load_dataset
-from predpatrol.geometry import bounds_polygon, generate_circle_grid
-from predpatrol.pipeline import run_episode
+from predpatrol.pipeline import candidate_pool, run_episode
 
 
 def parse_episodes(spec):
@@ -67,9 +66,7 @@ def main():
     print(f"Plotting {len(episodes)} episode(s) -> {plot_dir}")
 
     dataset = load_dataset(cfg, root=ROOT)
-    _, _, grid_centers = generate_circle_grid(
-        bounds_polygon(cfg.area.bounds), cfg.grid.circle_radius
-    )
+    grid_centers = candidate_pool(cfg, root=ROOT)
 
     for ep in episodes:
         metrics, _ = run_episode(

@@ -14,7 +14,21 @@ grid:
   size: 100             # prediction frames are size x size
   circle_radius: 0.018  # candidate-location circle radius, in degrees (0.009 * 2)
 
+candidates:
+  # Which deployment locations are offered to the solver.
+  #   city     — the fixed set of circles covering Chicago (paper Algorithm 4):
+  #              76 circles within or touching the city boundary, identical for
+  #              every cycle and shared with the Constraint Satisfaction
+  #              baseline, so all strategies optimize over the same locations.
+  #   hotspots — legacy behaviour of the conference version: per-frame
+  #              percentile thresholding + contour polygons, so the candidate
+  #              set changes from cycle to cycle (and `exceptions` below apply).
+  source: city
+
 hotspots:
+  # Candidate selection only, and therefore read only when
+  # candidates.source = hotspots. Scoring never thresholds: r(i,s) is the
+  # plain sum of the forecast entries inside the circle (Algorithm 4).
   threshold_percentile: 88.5  # pixels above this percentile form hotspots
   contour_level: 0.2          # contour level used to polygonize each component
 

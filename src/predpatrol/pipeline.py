@@ -5,6 +5,7 @@ import json
 from dataclasses import asdict
 from pathlib import Path
 
+from .baseline import city_candidate_centers
 from .config import Config
 from .data import Dataset, load_dataset
 from .evaluation import EpisodeMetrics, evaluate_episode
@@ -12,6 +13,26 @@ from .geometry import bounds_polygon, generate_circle_grid
 from .hotspots import extract_hotspot_centers
 from .routing import parse_solution, solve, travel_time_matrix, write_dzn
 from .scoring import points_matrix
+
+
+def candidate_pool(cfg: Config, root: Path = Path(".")):
+    """Locations the solver may choose from, per cfg.candidates.source.
+
+    "city": the fixed circles covering Chicago (paper Algorithm 4) — the same
+    set the satisfy baseline uses, so every strategy optimizes over identical
+    locations. "hotspots": the full circle grid over the bounding box, from
+    which each cycle then selects by percentile thresholding.
+    """
+    if cfg.candidates.source == "city":
+        return city_candidate_centers(cfg, root=root)
+    if cfg.candidates.source != "hotspots":
+        raise ValueError(
+            f"candidates.source must be 'city' or 'hotspots', got {cfg.candidates.source!r}"
+        )
+    _, _, grid_centers = generate_circle_grid(
+        bounds_polygon(cfg.area.bounds), cfg.grid.circle_radius
+    )
+    return grid_centers
 
 
 def run_episode(
@@ -37,8 +58,13 @@ def run_episode(
     crime_frames = [dataset.crimes_in_frame(m) for m in metas]
     n_crimes = sum(len(cf.minutes) for cf in crime_frames)
 
-    skip_slots = cfg.exceptions.get(start, set())
-    centers = extract_hotspot_centers(frames, grid_centers, cfg, skip_slots=skip_slots)
+    if cfg.candidates.source == "city":
+        # Fixed city-wide deployment locations: identical every cycle, so no
+        # per-frame thresholding and no `exceptions` are involved.
+        centers = list(grid_centers)
+    else:
+        skip_slots = cfg.exceptions.get(start, set())
+        centers = extract_hotspot_centers(frames, grid_centers, cfg, skip_slots=skip_slots)
 
     # 1-based location indices; 1 = depot, then candidates in discovery order
     locations = [tuple(cfg.area.depot)] + centers
@@ -89,9 +115,9 @@ def run_experiment(
     """
     dataset = load_dataset(cfg, root=root)
 
-    _, _, grid_centers = generate_circle_grid(
-        bounds_polygon(cfg.area.bounds), cfg.grid.circle_radius
-    )
+    grid_centers = candidate_pool(cfg, root=root)
+    if cfg.candidates.source == "city":
+        print(f"{len(grid_centers)} fixed deployment locations covering the city")
 
     n_available = len(dataset) // cfg.patrol.num_slots
     n_episodes = cfg.experiment.episodes or n_available

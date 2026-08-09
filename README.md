@@ -33,12 +33,19 @@ default architecture and training configuration, except that the number of
 recurrent layers was increased from four to six. All models were trained
 with cell-wise MSE loss for 300 epochs on an NVIDIA A100 GPU, using an
 80%–15%–5% train/validation/test split, input length `l_input = 10` and
-output length `l_output = 1` (single-step prediction). The only
-training-related artifact kept here is
-[`constructing data.ipynb`](constructing%20data.ipynb), which prepares the
-training data (see [Methodology](#methodology)). The trained models'
+output length `l_output = 1` (single-step prediction). The trained models'
 test-set outputs are stored in `data/preds_by_<model>.npy` and are consumed
-directly by the simulation.
+directly by the simulation, so **no training is needed to reproduce any
+result in the paper**.
+
+Two training-related artifacts are nevertheless versioned here, so that the
+learning half of the pipeline can be inspected and re-run:
+[`constructing data.ipynb`](constructing%20data.ipynb), which prepares the
+data (see [Methodology](#methodology)), and
+[`training/train.py`](training/train.py), the driver that turns its output
+into the learning problem and launches OpenSTL (see
+[Training the forecasting models](#training-the-forecasting-models)).
+OpenSTL itself is not vendored.
 
 Headline result (paper Table 2, PredRNN++, 10 patrol units): **26%** hit
 rate for Predicted Hotspots vs **13%** for Historical Hotspots vs **4%**
@@ -89,8 +96,11 @@ slots per day.
 
 ## Code Information
 
+The repository is `policepatrolling`; the importable Python package it
+installs is `predpatrol` (see `src/` below).
+
 ```
-predpatrol/
+policepatrolling/
 ├── constructing data.ipynb     # World-to-ML: builds the training data
 ├── configs/
 │   ├── default.yaml            # every knob of the simulation, documented
@@ -110,18 +120,20 @@ predpatrol/
 │   ├── config.py               # typed config dataclasses + YAML loading + overrides
 │   ├── data.py                 # load & chronologically sort frames, crimes, travel times
 │   ├── geometry.py             # circles, circle grids, bounding polygon
-│   ├── hotspots.py             # ML-to-CP stage 1: frames -> candidate deployment circles
-│   ├── scoring.py              # ML-to-CP stage 2: per-circle risk values (vectorized)
+│   ├── hotspots.py             # legacy candidate selection (candidates.source: hotspots)
+│   ├── scoring.py              # ML-to-CP: per-circle risk values r(i,s) (vectorized)
 │   ├── routing.py              # .dzn writing, MiniZinc invocation, output parsing
 │   ├── evaluation.py           # routes + real crimes -> deterrence metrics
-│   ├── baseline.py             # city-wide candidate locations (76 circles)
+│   ├── baseline.py             # the fixed 76 city-wide deployment locations
 │   ├── pipeline.py             # one ICON cycle / full simulation orchestration
 │   └── viz.py                  # hotspot maps and route plots
-└── scripts/
-    ├── run_experiment.py       # Predicted / Historical Hotspots CLI
-    ├── run_satisfy_baseline.py # Constraint Satisfaction baseline CLI
-    ├── build_mean_frames.py    # builds the Historical Hotspots frames
-    └── plot_solutions.py       # re-plot stored solver outputs (no re-solving)
+├── scripts/
+│   ├── run_experiment.py       # Predicted / Historical Hotspots CLI
+│   ├── run_satisfy_baseline.py # Constraint Satisfaction baseline CLI
+│   ├── build_mean_frames.py    # builds the Historical Hotspots frames
+│   └── plot_solutions.py       # re-plot stored solver outputs (no re-solving)
+└── training/
+    └── train.py                # OpenSTL driver: dataloaders + model config
 ```
 
 Every component of the paper's framework (Algorithm 1) corresponds to
@@ -130,11 +142,32 @@ concrete code in this repository:
 | Paper component | Paper role | Code |
 |---|---|---|
 | `World-to-ML` (Algorithm 2) | Segment raw crimes by (week, day, slot), estimate KDE, integrate over grid cells, apply q-quantile transform (q = 20), reorganize into slot-specific sequences | [`constructing data.ipynb`](constructing%20data.ipynb) |
-| ML module / `applyXLearn` (Algorithm 3) | Train and run the spatiotemporal forecasting models | **External — OpenSTL** (outputs saved as `data/preds_by_<model>.npy`) |
-| `ML-to-CP` (Algorithm 4) | Threshold predictions into hotspots, generate candidate circles, compute per-circle risk values r(i,s) | [`src/predpatrol/hotspots.py`](src/predpatrol/hotspots.py), [`src/predpatrol/scoring.py`](src/predpatrol/scoring.py) |
+| ML module / `applyXLearn` (Algorithm 3) | Train and run the spatiotemporal forecasting models | [`training/train.py`](training/train.py) — builds the learning problem and drives **OpenSTL** (not vendored); outputs saved as `data/preds_by_<model>.npy` |
+| `ML-to-CP` (Algorithm 4) | Offline: lay a circle grid over the city and keep the 76 circles within or touching its boundary. Per cycle: compute per-circle risk values r(i,s) from the predicted frames | [`src/predpatrol/baseline.py`](src/predpatrol/baseline.py) (`city_candidate_centers`), [`src/predpatrol/scoring.py`](src/predpatrol/scoring.py) |
 | CP module (constraints 1–8, objective 9) | Team-orienteering VRP: maximize risk coverage under travel/service-time constraints | [`solver/patrol_routing.mzn`](solver/patrol_routing.mzn), driven by [`src/predpatrol/routing.py`](src/predpatrol/routing.py) |
 | `Apply-to-World` / evaluation | Count deterred crimes (crime inside a visited circle during the visit) | [`src/predpatrol/evaluation.py`](src/predpatrol/evaluation.py) |
 | ICON loop cycle | One 3-hour planning horizon = 6 consecutive 30-minute slots | [`src/predpatrol/pipeline.py`](src/predpatrol/pipeline.py) (`run_episode`) |
+
+### Deployment locations: `candidates.source`
+
+Which locations the solver may choose from is set by `candidates.source` in
+[`configs/default.yaml`](configs/default.yaml):
+
+| value | behaviour |
+|---|---|
+| `city` (default) | The fixed set of **76** circles within or touching Chicago's boundary, identical at every cycle and shared with the Constraint Satisfaction baseline. This is the `ML-to-CP` channel of the article (Algorithm 4): all three strategies optimize over the same locations and differ only in the risk values attached to them. |
+| `hotspots` | Legacy behaviour of the CP 2025 conference version: each cycle thresholds its predicted frames at `hotspots.threshold_percentile`, polygonizes the connected components, and keeps only the circles intersecting them — so the candidate set changes from cycle to cycle (typically ~50 circles). Implemented in [`src/predpatrol/hotspots.py`](src/predpatrol/hotspots.py); this is the only mode in which the `exceptions` of `configs/models/<model>.yaml` are read. |
+
+Both modes score circles identically: `r(i,s)` is the plain sum of the
+forecast entries falling inside circle `i` during slot `s`, exactly as in
+Algorithm 4 of the article — no thresholding is applied when scoring.
+`hotspots.threshold_percentile` therefore affects candidate *selection*
+only, and so has no effect at all under the default `candidates.source:
+city`. Switch modes from the CLI with `-o candidates.source=hotspots`.
+
+Note that stored solver outputs record location *indices*, not coordinates,
+so a solutions file must be replayed under the same `candidates.source` that
+produced it — otherwise `--cached-results` silently scores the wrong circles.
 
 One "episode" in the code = one ICON loop cycle in the paper: 3 hours,
 6 slots, 8 cycles per day, 56 cycles over the evaluation week (week 49 of
@@ -152,10 +185,36 @@ One "episode" in the code = one ICON loop cycle in the paper: 3 hours,
 - optional: `geopandas` (`pip install -e ".[geo]"`) for shapefile-based
   city clipping in the baseline
 
-**MiniZinc** — the [MiniZinc CLI](https://www.minizinc.org/) must be on
-your PATH with the `cp-sat` (OR-Tools) solver to solve routing instances
-yourself. Re-evaluating stored solver outputs (`--cached-results`) needs no
-MiniZinc.
+`pyproject.toml` leaves these versions open so the package stays usable
+with other releases. For an exact, known-good environment use
+[`requirements.txt`](requirements.txt), which pins the versions the whole
+pipeline was verified to run on:
+
+| component | verified version |
+|---|---|
+| Python | 3.14.5 |
+| numpy | 2.4.6 |
+| pandas | 3.0.3 |
+| scipy | 1.17.1 |
+| shapely | 2.1.2 |
+| matplotlib | 3.10.9 |
+| PyYAML | 6.0.3 |
+| geopandas (optional) | 1.1.4 |
+| MiniZinc | 2.8.7 |
+| OR-Tools CP-SAT (bundled with MiniZinc) | 9.11.4210 |
+
+**MiniZinc** — the [MiniZinc CLI](https://www.minizinc.org/software.html)
+must be installed separately and be on your PATH, with the `cp-sat`
+(OR-Tools) solver, in order to solve routing instances yourself. CP-SAT is
+bundled with the official MiniZinc distribution from version 2.6 onwards;
+no separate OR-Tools installation is needed. Check both with:
+
+```bash
+minizinc --version           # expect 2.8.7 (or newer)
+minizinc --solvers | grep -i cp-sat   # expect "OR Tools CP-SAT 9.11.4210"
+```
+
+Re-evaluating stored solver outputs (`--cached-results`) needs no MiniZinc.
 
 **Not needed here:** PyTorch / OpenSTL / a GPU — model training happened
 externally (see [Description](#description)); its outputs are committed in
@@ -167,12 +226,52 @@ Intel Core i7-12700H with 32 GB RAM under Windows 64-bit).
 ### Installation
 
 ```bash
-git clone https://github.com/IsmailBData/predpatrol.git
-cd predpatrol
+git clone https://github.com/IsmailBData/policepatrolling.git
+cd policepatrolling
 pip install -e .
 # optional, for shapefile-based city clipping in the baseline:
 pip install -e ".[geo]"
 ```
+
+To reproduce the exact environment the pipeline was verified on, install
+the pinned versions before the package itself:
+
+```bash
+git clone https://github.com/IsmailBData/policepatrolling.git
+cd policepatrolling
+pip install -r requirements.txt
+pip install -e .
+```
+
+MiniZinc is not a Python package and is not installed by either command —
+see [Requirements](#requirements).
+
+### Checking the installation
+
+Solve a single deployment cycle to confirm that the data, the Python
+package and MiniZinc all work together:
+
+```bash
+python scripts/run_experiment.py --model predrnnpp --vehicles 2 \
+    --episodes 0:1 -o solver.time_limit_s=45 -o solver.processes=4
+```
+
+Expected output (about one minute, most of it spent loading `crimes.csv`):
+
+```
+76 fixed deployment locations covering the city
+[predrnnpp v=2] episode   0  candidates= 76  crimes=  89  deterred=  7  (cumulative 7/89)
+
+== predrnnpp_v2: deterred 7/89 crimes (7.87%) — results in .../results ==
+```
+
+`candidates=76` and `crimes=89` are computed before the solver runs and
+should match exactly; if they do, the data files and the `ML-to-CP` stage
+are healthy. **`deterred` may differ by a few units** — it depends on which
+feasible schedule CP-SAT returns, and CP-SAT under a time limit with
+parallel workers is not deterministic (see
+[Reproducibility notes](#reproducibility-notes)). A `MiniZinc failed` error
+here means the solver is missing or not on your PATH.
 
 ### Running the three deployment strategies
 
@@ -242,6 +341,72 @@ To render hotspot maps and per-window route plots from stored solutions:
 python scripts/plot_solutions.py results/predrnnpp_v10_solutions.json --model predrnnpp
 ```
 
+### Training the forecasting models
+
+Training is **not required** to reproduce any table or figure: the trained
+models' predictions are committed as `data/preds_by_<model>.npy` and the
+simulation consumes them directly. This section is for verifying the
+learning half of the pipeline, and needs a GPU (the paper used an NVIDIA
+A100).
+
+The models are trained with the third-party
+[OpenSTL](https://github.com/chengtan9907/OpenSTL) framework, which is
+**not vendored here** — it carries its own git history, is distributed
+under Apache-2.0 rather than this repository's MIT licence, and its
+`work_dirs/` grows to several GB. What *is* versioned is our driver script,
+[`training/train.py`](training/train.py): it builds the learning problem
+from the notebook's output, defines the dataloaders, and launches OpenSTL.
+
+```bash
+# 1. produce the input array (last cell of constructing data.ipynb)
+#    -> data/slot_sequences.npy
+
+# 2. clone OpenSTL next to this repository
+git clone --branch v0.3.0 https://github.com/chengtan9907/OpenSTL.git
+pip install -r OpenSTL/requirements.txt
+
+# 3. copy the driver into OpenSTL's ROOT directory
+cp training/train.py OpenSTL/
+
+# 4. run it from that directory
+cd OpenSTL && python train.py
+```
+
+**Step 3 is not cosmetic.** `openstl` is used as a local package rather than
+an installed one, so `train.py` only resolves `from openstl.api import
+BaseExperiment` when it sits in the directory that contains `openstl/`.
+Moving it elsewhere breaks the import.
+
+Paths inside the script are resolved against the working directory, so
+adjust the `np.load` on line 9 to point at your `data/slot_sequences.npy`
+before running.
+
+What the script does:
+
+| stage | detail |
+|---|---|
+| windows | sliding windows of `l_input = 10` frames predicting `l_output = 1` |
+| split | every window whose **target** falls in week 49 becomes the test set (336 windows, matching `data/ytest_label.npy`); the remainder is split 90/10 into train/validation by `train_test_split(..., random_state=42, shuffle=True)` |
+| scaling | frames are divided by `CLASSES = 20`, mapping the 20 quantile levels onto `[0,1)` |
+| layout | transposed to `(N, T, C, H, W)`, OpenSTL's expected order |
+| model | `custom_model_config['method']` selects the architecture; `num_hidden` sets the recurrent layers (`'128,128,128,128,128,128'` = six) |
+
+Outputs are written under `work_dirs/custom_exp/` relative to the working
+directory: checkpoints, plus `saved/inputs.npy` — the ~128 MB array of
+10-frame histories referenced in [data/README.md](data/README.md). The
+per-model test predictions produced here are what become
+`data/preds_by_<model>.npy`.
+
+> **The committed script is left in a fast debug configuration**, so that a
+> run completes in minutes on any machine. To reproduce the paper's models,
+> restore: line 10 (`casio = casio[[0, -1], :, :]` keeps only 2 of the 48
+> slot sequences — delete this line), `'epoch'` (set to 300; the published
+> models were trained in two consecutive 150-epoch stages), and `'metrics'`
+> (add `'psnr'`, `'rmse'`, `'ssim'`, `'lpips'` to obtain the columns of the
+> paper's prediction-quality table). Only the `PredRNN++` configuration is
+> present in the file; the other three architectures are obtained by
+> changing `'method'` to `ConvLSTM`, `PredRNN` or `SimVP`.
+
 ### Adding a new prediction model
 
 1. Train it (e.g. in OpenSTL) and export the test-set predictions as
@@ -250,11 +415,12 @@ python scripts/plot_solutions.py results/predrnnpp_v10_solutions.json --model pr
 
 ```yaml
 model: <name>
-# optional: cycles whose noisy slots should be skipped during hotspot
-# extraction — {cycle start frame: [slot indices 0-5]}
-exceptions:
-  102: [4, 5]
 ```
+
+That is the whole file: the fixed 76 deployment locations are model-independent,
+so nothing else has to be declared. (An `exceptions` block may optionally be
+added, but it is read only under `candidates.source: hotspots` — see
+[Deployment locations](#deployment-locations-candidatessource).)
 
 3. `python scripts/run_experiment.py --model <name> --vehicles 10`
 
@@ -316,9 +482,11 @@ the external OpenSTL training runs, not from this simulation.
   deterministic: re-solving the same instance can return a different
   (equally good or slightly different) schedule. Stored solutions plus
   `--cached-results` give fully reproducible evaluation.
-- The scoring threshold is computed **per frame**; the
-  original research notebooks accidentally reused the threshold of the last
-  processed frame.
+- Circle risks are the plain sum of the forecast entries inside each circle
+  (Algorithm 4). The original research notebooks additionally zeroed every
+  cell below a per-frame percentile before summing — and reused the
+  threshold of the last processed frame while doing so; neither step is
+  performed here.
 - Circle-risk scoring is vectorized (~100× faster than the notebook loops)
   and reproduces the notebook's integer scaling exactly.
 - [`scripts/build_mean_frames.py`](scripts/build_mean_frames.py) verifies
