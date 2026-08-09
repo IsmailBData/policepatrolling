@@ -409,19 +409,20 @@ git clone --branch OpenSTLv0.3.0 https://github.com/chengtan9907/OpenSTL.git
 # 3. place the driver in OpenSTL's ROOT directory
 cp training/train.py OpenSTL/
 
-# 4. run it FROM THIS DIRECTORY (not from inside OpenSTL/)
-python OpenSTL/train.py
+# 4. run it FROM INSIDE OpenSTL/
+cd OpenSTL
+python train.py
 ```
 
-**Two details make step 4 work as written.** Python puts the *script's own*
-directory on `sys.path`, so `from openstl.api import BaseExperiment`
-resolves even though `openstl` is never installed as a package — this is
-why `train.py` has to sit in the directory that contains `openstl/`
-(step 3). Meanwhile the working directory stays at the repository root, so
-the relative `data/slot_sequences.npy` on line 9 resolves as well. Running
-`cd OpenSTL && python train.py` instead satisfies the first condition but
-breaks the second, and the script then needs its path edited to
-`../data/slot_sequences.npy`.
+**Both steps 3 and 4 matter.** `openstl` is never installed as a package, so
+`from openstl.api import BaseExperiment` only resolves because Python puts
+the *script's own* directory on `sys.path` — which is why `train.py` has to
+sit in the directory containing `openstl/` (step 3). And the data path on
+line 9 is written relative to that directory, as
+`../data/slot_sequences.npy`, so the working directory must be `OpenSTL/`
+too (step 4). If you prefer to launch from the repository root with
+`python OpenSTL/train.py`, the import still works but line 9 has to become
+`data/slot_sequences.npy`.
 
 OpenSTL pins older versions of PyTorch and its ecosystem, so installing its
 `requirements.txt` wholesale can downgrade an existing CUDA-enabled PyTorch.
