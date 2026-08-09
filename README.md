@@ -239,7 +239,7 @@ no separate OR-Tools installation is needed. Check both with:
 
 ```bash
 minizinc --version           # expect 2.8.7 (or newer)
-minizinc --solvers | grep -i cp-sat   # expect "OR Tools CP-SAT 9.11.4210"
+minizinc --solvers | findstr /I "CP-SAT"   # expect "OR Tools CP-SAT 9.11.4210 (cp-sat, cp-sat, cp, lcg, int)"
 ```
 
 Re-evaluating stored solver outputs (`--cached-results`) needs no MiniZinc.
