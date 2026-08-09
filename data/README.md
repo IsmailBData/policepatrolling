@@ -19,6 +19,6 @@ Two files are **not** committed:
 
 | file | size | why / where to get it |
 |---|---|---|
-| `inputs.npy` | ~128 MB | exceeds GitHub's 100 MB per-file limit. The 10-frame observed histories `(336, 10, 1, 100, 100)`. **Not distributed, and not needed for any result**: its only use is to *rebuild* `preds_by_mean.npy`, which is already committed. It is regenerated as `work_dirs/custom_exp/saved/inputs.npy` by running `training/train.py` over the full `slot_sequences.npy` (see the training section of the main README). |
+| `inputs.npy` | ~128 MB | exceeds GitHub's 100 MB per-file limit. The 10-frame observed histories `(336, 10, 1, 100, 100)`, written by `training/train.py` as `work_dirs/custom_exp/saved/inputs.npy`. **Not distributed, and not needed for any result**: `preds_by_mean.npy` is already committed, and `scripts/build_mean_frames.py` reconstructs the same histories directly from `slot_sequences.npy` (verified to reproduce `preds_by_mean.npy` bit for bit). Pass `--inputs` to that script to use a copy of this file instead. |
 | `Crimes_-_2023.csv` | ~61 MB | raw export of the ["Crimes - 2023" dataset](https://data.cityofchicago.org/Public-Safety/Crimes-2023/xguy-4ndq) from the City of Chicago Data Portal; only needed to re-run `constructing data.ipynb`. |
 
