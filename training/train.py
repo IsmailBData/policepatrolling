@@ -6,7 +6,7 @@ from sklearn.model_selection import train_test_split
 #____________________________________________________________________________________________________________________________________________________________________
 
 
-casio = np.load(r"data/slot_sequences.npy",allow_pickle=True) 
+casio = np.load(r"../data/slot_sequences.npy",allow_pickle=True) 
 
 CLASSES = 20
 

@@ -19,7 +19,7 @@ Two files are **not** committed:
 
 | file | size | why / where to get it |
 |---|---|---|
-| `inputs.npy` | ~128 MB | exceeds GitHub's 100 MB per-file limit. The 10-frame observed histories `(336, 10, 1, 100, 100)`; only needed to *rebuild* `preds_by_mean.npy` (which is already committed). Available as a release asset. |
+| `inputs.npy` | ~128 MB | exceeds GitHub's 100 MB per-file limit. The 10-frame observed histories `(336, 10, 1, 100, 100)`. **Not distributed, and not needed for any result**: its only use is to *rebuild* `preds_by_mean.npy`, which is already committed. It is regenerated as `work_dirs/custom_exp/saved/inputs.npy` by running `training/train.py` over the full `slot_sequences.npy` (see the training section of the main README). |
 | `Crimes_-_2023.csv` | ~61 MB | raw export of the ["Crimes - 2023" dataset](https://data.cityofchicago.org/Public-Safety/Crimes-2023/xguy-4ndq) from the City of Chicago Data Portal; only needed to re-run `constructing data.ipynb`. |
 
 Legacy names from the original research code map as follows:
