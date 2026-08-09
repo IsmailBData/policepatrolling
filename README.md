@@ -439,22 +439,27 @@ What the script does:
 | model | `custom_model_config['method']` selects the architecture; `num_hidden` sets the recurrent layers (`'128,128,128,128,128,128'` = six) |
 
 Outputs are written under `work_dirs/custom_exp/` relative to the working
-directory: checkpoints, plus `saved/inputs.npy` — the array of 10-frame
-histories referenced in [data/README.md](data/README.md) (~128 MB when the
-full `slot_sequences.npy` is used; much smaller under the debug
-configuration described below). The per-model test predictions produced
-here are what become
+directory: checkpoints, plus `saved/inputs.npy` — the ~128 MB array of
+10-frame histories referenced in [data/README.md](data/README.md). The
+per-model test predictions produced here are what become
 `data/preds_by_<model>.npy`.
 
-> **The committed script is left in a fast debug configuration**, so that a
-> run completes in minutes on any machine. To reproduce the paper's models,
-> restore: line 10 (`casio = casio[[0, -1], :, :]` keeps only 2 of the 48
-> slot sequences — delete this line), `'epoch'` (set to 300; the published
-> models were trained in two consecutive 150-epoch stages), and `'metrics'`
-> (add `'psnr'`, `'rmse'`, `'ssim'`, `'lpips'` to obtain the columns of the
-> paper's prediction-quality table). Only the `PredRNN++` configuration is
-> present in the file; the other three architectures are obtained by
-> changing `'method'` to `ConvLSTM`, `PredRNN` or `SimVP`.
+**The committed script is configured as used for the paper**: all 48 slot
+sequences, `'epoch': 300`, and six recurrent layers
+(`'num_hidden': '128,128,128,128,128,128'`). A full run therefore takes
+hours on a GPU. Two adjustments are worth knowing about:
+
+- **Metrics.** `'metrics'` is set to `['mse', 'mae']`. Add `'psnr'`,
+  `'rmse'`, `'ssim'` and `'lpips'` to obtain every column of the paper's
+  prediction-quality table; they are commented out on that line.
+- **Architecture.** Only the `PredRNN++` configuration is present. The
+  other three architectures are obtained by changing `'method'` to
+  `ConvLSTM`, `PredRNN` or `SimVP`.
+
+To try the pipeline quickly without a full training run, slice the input
+array after loading it — e.g. `casio = casio[[0, -1], :, :]` keeps 2 of the
+48 slot sequences — and set `'epoch'` to 1. This produces meaningless
+models, but exercises every stage in minutes.
 
 ### Adding a new prediction model
 
